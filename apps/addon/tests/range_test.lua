@@ -243,6 +243,24 @@ Range:SetJourney("late2", joined, lateLevels, false, { { 50, "lvl", 0, 0, 0, "x"
 Range:Set("all", 9999)
 Range:Set("level", 9999)
 check(#Range:Entries() == 3 and Range:Entries()[2][1] == 5000, "a junk level up is left out, the snapshot used")
+-- A late snapshot can also come after the next level's start, with or
+-- without a level up for that next level (#211): no level may end before
+-- it starts, and no level may start before the one under it.
+local function InOrder(name, levels, events)
+    Range:SetJourney(name, joined, levels, false, events)
+    Range:Set("all", 9999)
+    Range:Set("level", 9999)
+    local list = Range:Entries()
+    for i, entry in ipairs(list) do
+        check(entry[2] >= entry[1], name .. ": level " .. entry[5] .. " ends at " .. entry[2] .. ", before its start " .. entry[1])
+        if list[i + 1] then
+            check(list[i + 1][1] >= entry[1], name .. ": level " .. list[i + 1][5] .. " starts before level " .. entry[5])
+        end
+    end
+    check(#list == 3, name .. ": every level listed, got " .. #list)
+end
+InOrder("late3", { [1] = { t = 100 }, [2] = { t = 5000 }, [3] = { t = 4000 } })
+InOrder("late4", lateLevels, { { 3000, "lvl", 0, 0, 0, 3 } })
 Range:SetJourney("me", joined, levels)
 
 -- 15. Nothing past the journey's end: a friend's session in the future is
@@ -265,7 +283,10 @@ check(#Range.JoinSessions({ { 100, 1000, 0 } }, 60, 1000, true) == 1, "a session
 local saved = Range.MAX_ENTRIES
 Range.MAX_ENTRIES = 3
 local many = {}
-for i = 1, 5 do many[i] = { midnight + i * DAY, midnight + i * DAY + 600 } end
+for i = 1, 5 do
+    local start = os.time({ year = 2026, month = 10, day = 22 + i, hour = 0, min = 0, sec = 0 })
+    many[i] = { start, start + 600 }
+end
 Range:SetJourney("many", many, levels)
 Range:Set("all", clock)
 Range:Set("session", clock)
@@ -273,7 +294,7 @@ local list = Range:Entries()
 check(#list == 3 and list[1][4]:find("^#3 ") ~= nil and list[3][4]:find("^#5 ") ~= nil,
     "the newest three sessions, numbered #3 to #5")
 Range:Set("date", clock)
-check(#Range:Entries() == 3 and Range:Entries()[1][1] == midnight + 3 * DAY, "the newest three days")
+check(#Range:Entries() == 3 and Range:Entries()[1][1] == many[3][1], "the newest three days")
 Range.MAX_ENTRIES = saved
 
 -- 17. Ends on the latest are named so in the key, so a new session leaves
@@ -322,6 +343,21 @@ check(Range.from == midnight and Range.to == midnight - DAY and not Range:Has(cl
 Range:SetPhase("end", clock)
 check(Range.from == midnight and Range.to == clock, "the endgame today is today")
 check(Range:Key() == "date:latest-latest|end" and Range:PhaseLabel() == "Endgame", "the key and the label")
+-- The cap is cut where the Levels list starts the cap level, at its level
+-- up, not at a snapshot taken later (#211): "Level 60" and "Endgame" agree.
+Range:SetJourney("cap", joined, { [59] = { t = 1000 }, [60] = { t = 5030 } }, false,
+    { { 1000, "lvl", 0, 0, 0, 59 }, { 5000, "lvl", 0, 0, 0, 60 } })
+check(Range:LevelStart(61) == nil, "a level not reached has no start")
+Range:SetCap(Range:LevelStart(60))
+Range:Set("all", 9000)
+check(Range.capAt == 5000, "the cap is reached at the level up to 60, got " .. tostring(Range.capAt))
+Range:SetPhase("end", 9000)
+check(Range.from == 5001, "the endgame starts the second after the level up, got " .. tostring(Range.from))
+Range:Set("level", 9000)
+Range:SetPhase("lvl", 9000)
+check(Range.from == 5000 and Range.to == 5000, "level 60 in levelling is the level up's second, got "
+    .. tostring(Range.from) .. " to " .. tostring(Range.to))
+Range:SetJourney("me", joined, levels)
 -- The map's open cache: a range ending now keeps its key as the clock
 -- runs; one with a fixed end does not share it.
 Range:SetPhase("all", clock)

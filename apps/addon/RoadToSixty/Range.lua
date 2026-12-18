@@ -43,6 +43,9 @@ local _, ns = ...
 --   Range:SetCap(t)         when the journey shown reached the level cap, or
 --                           nil: where levelling ends and the endgame starts.
 --                           Without it every phase is the whole journey
+--   Range:LevelStart(level) when the Levels list starts that level, or nil:
+--                           the cap's time, so "Level 60" and the Endgame
+--                           start together (#211). After SetJourney
 --   Range:SetPhase(key, now)  one of the PHASES keys
 --   Range:Refresh(now)      the bounds again, as the latest entry moves on
 --   Range:Has(t)            whether time t is inside
@@ -153,7 +156,9 @@ end
 -- A level starts at its first "lvl" event: its snapshot is taken late when
 -- a PC that missed the level up takes one at its next login (Journal.lua).
 -- The snapshot's time is the fallback, for level 1 and levels from before
--- the journal had level ups.
+-- the journal had level ups. A level was reached before the one above it,
+-- so a late start after the next level's moves to a second before it, and
+-- no level ends before it starts (#211).
 local function LevelList(levels, events)
     local first = {}
     for _, e in ipairs(events or {}) do
@@ -169,6 +174,9 @@ local function LevelList(levels, events)
         end
     end
     table.sort(reached, function(a, b) return a[1] < b[1] end)
+    for i = #reached - 1, 1, -1 do
+        reached[i][2] = math.min(reached[i][2], reached[i + 1][2] - 1)
+    end
     local list = {}
     for i, r in ipairs(reached) do
         local nextOne = reached[i + 1]
@@ -278,6 +286,12 @@ end
 
 function Range:SetCap(t)
     self.capAt = t
+end
+
+function Range:LevelStart(level)
+    for _, entry in ipairs(self.lists.level or {}) do
+        if entry[5] == level then return entry[1] end
+    end
 end
 
 function Range:SetPhase(key, now)
