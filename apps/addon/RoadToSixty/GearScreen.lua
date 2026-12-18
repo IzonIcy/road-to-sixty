@@ -947,8 +947,8 @@ local function Layout()
     return laneH, Clamp(laneH - 6, 16, 28)
 end
 
--- Builds the journey when it is dirty: the level cap, the timeline and the
--- window to open on.
+-- Builds the journey again: the level cap, the timeline and the window to
+-- open on.
 local function RebuildTimeline()
     local now = ns.Roster:IsMe(ns.Roster:ViewEntry()) and ns.Now() or nil
     -- The level cap: 60 on Forever and Era, 70 on the Anniversary realms (#75).
@@ -1034,11 +1034,6 @@ end
 -- to its diamond by a stem. When none has room at the diamond, the label
 -- moves right in the row where it moves least, and the stem slants to it.
 local function DrawFlags(w)
-    -- Flags above the lanes: each label goes in the lowest of three rows
-    -- where it fits beside the labels already there (kept inside the
-    -- screen), joined to its diamond by a stem. When none has room at the
-    -- diamond, the label moves right in the row where it moves least, and
-    -- the stem slants to it.
     local rowEnds = {}              -- row -> right edge of its last label
     local shown = 0
     for _, m in ipairs(Milestones()) do
@@ -1166,42 +1161,40 @@ local function DrawDiamonds(w, points, Y)
     local firsts = {}
     for _, span in pairs(first) do firsts[#firsts + 1] = span end
     table.sort(firsts, function(a, b) return a.t < b.t end)
-    do
-        for _, span in ipairs(firsts) do
-            local x = w * X(U(span.t))
-            local quality = Info(span).quality
-            local f = x / w * CURVE_STEPS
-            local v = quality >= 3 and x >= 0 and x <= w and points[math.floor(f + 0.5)]
-            if v then
-                diamonds = diamonds + 1
-                -- Hovering one shows the item that went on there.
-                local diamond = curveDiamonds[diamonds]
-                if not diamond then
-                    diamond = CreateFrame("Frame", nil, ui.curve)
-                    diamond:SetSize(14, 14)
-                    diamond:SetFrameLevel(ui.curve:GetFrameLevel() + 3)
-                    diamond.mark = diamond:CreateTexture(nil, "OVERLAY")
-                    diamond.mark:SetTexture(WHITE)
-                    diamond.mark:SetSize(7, 7)
-                    diamond.mark:SetPoint("CENTER")
-                    diamond.mark:SetRotation(math.rad(45))
-                    diamond:EnableMouse(true)
-                    diamond:SetScript("OnEnter", function(self)
-                        self.mark:SetSize(10, 10)
-                        ShowTip(self, self.span)
-                    end)
-                    diamond:SetScript("OnLeave", function(self)
-                        self.mark:SetSize(7, 7)
-                        GameTooltip_Hide()
-                    end)
-                    curveDiamonds[diamonds] = diamond
-                end
-                diamond.span = span
-                diamond:ClearAllPoints()
-                diamond:SetPoint("CENTER", ui.curve, "BOTTOMLEFT", x, Y(v))
-                diamond.mark:SetVertexColor(QualityColor(quality))
-                diamond:Show()
+    for _, span in ipairs(firsts) do
+        local x = w * X(U(span.t))
+        local quality = Info(span).quality
+        local f = x / w * CURVE_STEPS
+        local v = quality >= 3 and x >= 0 and x <= w and points[math.floor(f + 0.5)]
+        if v then
+            diamonds = diamonds + 1
+            -- Hovering one shows the item that went on there.
+            local diamond = curveDiamonds[diamonds]
+            if not diamond then
+                diamond = CreateFrame("Frame", nil, ui.curve)
+                diamond:SetSize(14, 14)
+                diamond:SetFrameLevel(ui.curve:GetFrameLevel() + 3)
+                diamond.mark = diamond:CreateTexture(nil, "OVERLAY")
+                diamond.mark:SetTexture(WHITE)
+                diamond.mark:SetSize(7, 7)
+                diamond.mark:SetPoint("CENTER")
+                diamond.mark:SetRotation(math.rad(45))
+                diamond:EnableMouse(true)
+                diamond:SetScript("OnEnter", function(self)
+                    self.mark:SetSize(10, 10)
+                    ShowTip(self, self.span)
+                end)
+                diamond:SetScript("OnLeave", function(self)
+                    self.mark:SetSize(7, 7)
+                    GameTooltip_Hide()
+                end)
+                curveDiamonds[diamonds] = diamond
             end
+            diamond.span = span
+            diamond:ClearAllPoints()
+            diamond:SetPoint("CENTER", ui.curve, "BOTTOMLEFT", x, Y(v))
+            diamond.mark:SetVertexColor(QualityColor(quality))
+            diamond:Show()
         end
     end
     for k = diamonds + 1, #curveDiamonds do curveDiamonds[k]:Hide() end
